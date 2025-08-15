@@ -1,0 +1,142 @@
+// ==UserScript==
+// @name         Simple Hours Calculator
+// @namespace    http://tampermonkey.net/
+// @version      0.1
+// @description  Toggleable hours calculator like CalculatorSoup
+// @match        https://us1.eam.hxgnsmartcloud.com/web/base/COMMON
+// @grant        none
+// ==/UserScript==
+
+(function() {
+    'use strict';
+
+    // Styles for the calculator panel
+const styles = `
+    #hours-calc-panel {
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        padding: 16px;
+        background: #ffffff;
+        border: 1px solid #999;
+        border-radius: 8px;
+        z-index: 9999;
+        display: none;
+        width: 300px;
+        font-family: Arial, sans-serif;
+        font-size: 16px;
+    }
+    #hours-calc-panel input,
+    #hours-calc-panel select {
+        width: 80px;
+        padding: 6px;
+        font-size: 16px;
+        margin: 6px 6px 0 0;
+    }
+    #hours-calc-panel label {
+        margin-right: 4px;
+    }
+    #hours-calc-panel button {
+        margin-top: 10px;
+        padding: 8px 12px;
+        font-size: 16px;
+        font-weight: bold;
+    }
+    #hours-calc-panel .result {
+        margin-top: 12px;
+        font-size: 17px;
+    }
+`;
+
+    // Inject styles
+    const styleEl = document.createElement('style');
+    styleEl.textContent = styles;
+    document.head.appendChild(styleEl);
+
+    // Create Time toggle button
+const toggleBtn = document.createElement('button');
+toggleBtn.textContent = 'Time';
+toggleBtn.style.position = 'fixed';
+toggleBtn.style.bottom = '10px';
+toggleBtn.style.right = '400px';
+toggleBtn.style.zIndex = '9999';
+toggleBtn.style.backgroundColor = '#E6D700';  // <-- Your requested hex color
+toggleBtn.style.border = '1px solid #333';
+toggleBtn.style.color = '#000'; // Optional: readable text
+toggleBtn.style.padding = '3px 6px';
+toggleBtn.style.borderRadius = '1px';
+toggleBtn.style.fontWeight = 'bold';
+document.body.appendChild(toggleBtn);
+
+
+    // Create calculator panel
+    const panel = document.createElement('div');
+    panel.id = 'hours-calc-panel';
+    panel.innerHTML = `
+        <div>
+            <label>Start:</label>
+            <input id="start-time" placeholder="e.g. 915">
+            <select id="start-ampm"><option>am</option><option>pm</option></select>
+        </div>
+        <div>
+            <label>End:</label>
+            <input id="end-time" placeholder="e.g. 1225">
+            <select id="end-ampm"><option>am</option><option>pm</option></select>
+        </div>
+        <div>
+            <label>Break (min):</label>
+            <input id="break-mins" placeholder="0">
+        </div>
+        <button id="calc-btn">Calculate</button>
+        <div class="result">
+            <div>Total: <span id="total-hhmm">--:--</span></div>
+            <div>Decimal: <span id="total-dec">--</span> h</div>
+            <div>Minutes: <span id="total-min">--</span> min</div>
+        </div>
+    `;
+    document.body.appendChild(panel);
+
+    // Toggle display handler
+    toggleBtn.onclick = () => {
+        panel.style.display = (panel.style.display === 'none' ? 'block' : 'none');
+    };
+
+    // Calculation logic
+    document.getElementById('calc-btn').onclick = () => {
+        function parseTime(val, ampm) {
+            const num = parseInt(val, 10);
+            if (isNaN(num)) return null;
+            let hours = Math.floor(num / 100);
+            let minutes = num % 100;
+            if (ampm === 'pm' && hours < 12) hours += 12;
+            if (ampm === 'am' && hours === 12) hours = 0;
+            return hours * 60 + minutes;
+        }
+
+        const start = parseTime(
+            document.getElementById('start-time').value,
+            document.getElementById('start-ampm').value
+        );
+        const end = parseTime(
+            document.getElementById('end-time').value,
+            document.getElementById('end-ampm').value
+        );
+        const breakMins = parseInt(document.getElementById('break-mins').value, 10) || 0;
+
+        if (start === null || end === null) {
+            alert('Please enter valid start and end times');
+            return;
+        }
+
+        let total = end - start - breakMins;
+        if (total < 0) total += 24 * 60; // handle crossing midnight
+
+        const hh = Math.floor(total / 60);
+        const mm = total % 60;
+        const dec = (total / 60).toFixed(2);
+
+        document.getElementById('total-hhmm').textContent = `${hh.toString().padStart(2, '0')}:${mm.toString().padStart(2, '0')}`;
+        document.getElementById('total-dec').textContent = dec;
+        document.getElementById('total-min').textContent = total;
+    };
+})();
